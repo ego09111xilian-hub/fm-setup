@@ -56,23 +56,23 @@ jobs:
           hdiutil detach /Volumes/FreeMilk -quiet || true
           defaults read /Applications/FreeMilk.app/Contents/Info.plist CFBundleIdentifier
 
-      - name: launch and probe sign-in
+      - name: launch and click
         run: |
           open -a FreeMilk || open /Applications/FreeMilk.app
           sleep 20
           screencapture -x /tmp/shot1.png || true
-          osascript -e 'tell application "FreeMilk" to activate' || true
-          sleep 2
-          echo "--- window geometry ---"
-          osascript -e 'tell application "System Events" to tell process "FreeMilk" to get {position, size} of window 1' 2>&1 || echo "ax-denied"
-          echo "--- try AX click ---"
-          osascript -e 'tell application "System Events" to tell process "FreeMilk" to click (first button whose name contains "Google") of window 1' 2>&1 || echo "ax-click-failed"
-          sleep 6
+          if ! command -v cliclick >/dev/null; then
+            brew install cliclick > /tmp/brew.log 2>&1 || echo "brew failed"
+          fi
+          CL=$(command -v cliclick || echo /opt/homebrew/bin/cliclick)
+          echo "cliclick=$CL"
+          "$CL" p 2>&1 || echo "cliclick-p-failed"
+          "$CL" c:210,503 2>&1 || echo "cliclick-click-failed"
+          sleep 8
           screencapture -x /tmp/shot2.png || true
-          echo "--- safari url ---"
+          echo "--- safari ---"
           osascript -e 'tell application "Safari" to get URL of front document' 2>&1 || echo "no-safari"
-          echo "--- running browsers ---"
-          pgrep -fl "Safari|WebKit|FreeMilk" | head -10
+          pgrep -fl "Safari|FreeMilk" | head -6
 
       - name: verify egress
         if: always()
