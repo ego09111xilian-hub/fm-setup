@@ -47,7 +47,23 @@ jobs:
 
       - name: verify egress
         run: |
-          echo "--- 直连（数据中心）---"
-          curl -s -m 15 --noproxy '*' https://ipinfo.io/json | head -12 || echo direct-fail
-          echo "--- 经代理（应为台湾家宽）---"
-          curl -s -m 20 -x http://127.0.0.1:7890 https://ipinfo.io/json | head -12 || echo proxy-fail
+          {
+            echo "=== direct (datacenter) ==="
+            curl -s -m 15 --noproxy '*' https://ipinfo.io/json 2>&1 || echo direct-fail
+            echo
+            echo "=== via proxy (should be TW residential) ==="
+            curl -s -m 25 -x http://127.0.0.1:7890 https://ipinfo.io/json 2>&1 || echo proxy-fail
+          } | tee /tmp/egress.txt
+
+      - name: collect
+        if: always()
+        run: |
+          cp /tmp/mihomo.log /tmp/egress-mihomo.log 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: egress
+          path: |
+            /tmp/egress.txt
+            /tmp/egress-mihomo.log
+          if-no-files-found: warn
