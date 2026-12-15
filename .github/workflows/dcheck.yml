@@ -1,0 +1,30 @@
+name: dcheck
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/10 * * * *"
+jobs:
+  dcheck:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-arm64]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: info
+        run: |
+          sw_vers
+          uname -m
+          swift --version
+      - name: devicecheck
+        run: |
+          swift scripts/dcheck.swift 2>&1 | tee /tmp/dcheck.txt || true
+          cat /tmp/dcheck.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dcheck-${{ matrix.runner }}
+          path: /tmp/dcheck.txt
+          if-no-files-found: warn
