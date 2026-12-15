@@ -1,0 +1,37 @@
+name: guitest
+on: workflow_dispatch
+jobs:
+  t:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: gui probe
+        run: |
+          echo "--- tcc/ax state ---"
+          sqlite3 ~/Library/Application\ Support/com.apple.TCC/TCC.db "select service,client,auth_value from access" 2>&1 | head -10 || echo "tcc-db-unreadable"
+          echo "--- install cliclick ---"
+          brew install cliclick > /tmp/brew.log 2>&1 || echo "brew rc=$?"
+          CL=$(command -v cliclick || echo /opt/homebrew/bin/cliclick)
+          echo "cliclick=$CL"
+          "$CL" p 2>&1 | head -3 || echo "p-fail"
+          echo "--- move mouse ---"
+          "$CL" m:500,400 2>&1 || echo "move-fail"
+          sleep 1
+          "$CL" p 2>&1 | head -3 || echo "p-fail-2"
+          echo "--- open app and screenshot ---"
+          open -a TextEdit || true
+          sleep 4
+          screencapture -x /tmp/before.png || echo shot1-fail
+          "$CL" c:120,120 2>&1 || echo "click-fail"
+          sleep 3
+          screencapture -x /tmp/after.png || echo shot2-fail
+          echo "--- osascript ax ---"
+          osascript -e 'tell application "System Events" to get name of every process whose frontmost is true' 2>&1 || echo "ax-denied"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: g
+          path: |
+            /tmp/before.png
+            /tmp/after.png
+          if-no-files-found: warn
