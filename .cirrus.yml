@@ -1,0 +1,10 @@
+task:
+  name: dcheck
+  macos_instance:
+    image: ghcr.io/cirruslabs/macos-sonoma-xcode:latest
+  timeout_in: 20m
+  script: |
+    sw_vers
+    uname -m
+    swift --version
+    swift scripts/dcheck.swift
