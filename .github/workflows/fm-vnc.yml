@@ -40,6 +40,8 @@ jobs:
         run: bash scripts/webvnc.sh
 
       - name: tunnel
+        env:
+          CF_TUNNEL_TOKEN: ${{ secrets.CF_TUNNEL_TOKEN }}
         run: bash scripts/tunnel.sh
 
       - name: publish url
