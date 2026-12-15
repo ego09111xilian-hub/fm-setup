@@ -1,5 +1,8 @@
 name: fm-vnc
-on: workflow_dispatch
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
 jobs:
   mac:
     runs-on: macos-latest
