@@ -24,17 +24,20 @@ jobs:
           SUB_URL_IN: ${{ inputs.sub_url || secrets.SUB_URL }}
         run: |
           if [ -z "$SUB_URL_IN" ]; then echo "::error::no sub url"; exit 1; fi
-          printf '%s' "$SUB_URL_IN" > /tmp/sub.url
-          curl -fsSL -H "User-Agent: clash" "$(cat /tmp/sub.url)" -o /tmp/sub.yaml
+          curl -fsSL -H "User-Agent: clash" "$SUB_URL_IN" -o /tmp/sub.yaml
           echo "sub bytes: $(wc -c < /tmp/sub.yaml)"
-          python3 -m pip install --quiet --break-system-packages pyyaml || python3 -m pip install --quiet pyyaml
+          python3 -m pip install --quiet --break-system-packages pyyaml 2>/dev/null || python3 -m pip install --quiet pyyaml
           python3 scripts/build_config.py
 
       - name: start proxy
         run: |
           nohup /tmp/mihomo -f /tmp/mihomo.yaml > /tmp/mihomo.log 2>&1 &
           sleep 8
-          tail -15 /tmp/mihomo.log
+          tail -20 /tmp/mihomo.log
+
+      - name: probe node
+        if: always()
+        run: python3 scripts/probe.py
 
       - name: set system proxy
         run: |
@@ -43,22 +46,15 @@ jobs:
           sudo networksetup -setwebproxy "$SVC" 127.0.0.1 7890 || true
           sudo networksetup -setsecurewebproxy "$SVC" 127.0.0.1 7890 || true
           sudo networksetup -setsocksfirewallproxy "$SVC" 127.0.0.1 7890 || true
-          networksetup -getwebproxy "$SVC" || true
 
       - name: verify egress
-        run: |
-          {
-            echo "=== direct (datacenter) ==="
-            curl -s -m 15 --noproxy '*' https://ipinfo.io/json 2>&1 || echo direct-fail
-            echo
-            echo "=== via proxy (should be TW residential) ==="
-            curl -s -m 25 -x http://127.0.0.1:7890 https://ipinfo.io/json 2>&1 || echo proxy-fail
-          } | tee /tmp/egress.txt
+        if: always()
+        run: bash scripts/verify.sh
 
       - name: collect
         if: always()
-        run: |
-          cp /tmp/mihomo.log /tmp/egress-mihomo.log 2>/dev/null || true
+        run: cp /tmp/mihomo.log /tmp/egress-mihomo.log 2>/dev/null || true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
