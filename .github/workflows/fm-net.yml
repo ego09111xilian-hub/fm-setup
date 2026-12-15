@@ -5,19 +5,17 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 25
     steps:
+      - uses: actions/checkout@v4
+
       - name: fetch mihomo
         run: |
-          URL=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | python3 -c "
-import sys,json
-d=json.load(sys.stdin)
-c=[a['browser_download_url'] for a in d['assets'] if 'darwin-arm64' in a['name'] and a['name'].endswith('.gz')]
-print(c[0] if c else '')")
+          URL=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | python3 scripts/pick_mihomo.py)
           echo "asset=$URL"
           curl -fsSL -o /tmp/mihomo.gz "$URL"
           gunzip -f /tmp/mihomo.gz && chmod +x /tmp/mihomo
           /tmp/mihomo -v || true
 
-      - name: build config from subscription
+      - name: build config
         env:
           SUB_URL: ${{ secrets.SUB_URL }}
         run: |
@@ -25,17 +23,7 @@ print(c[0] if c else '')")
           curl -fsSL -H "User-Agent: clash" "$SUB_URL" -o /tmp/sub.yaml
           echo "sub bytes: $(wc -c < /tmp/sub.yaml)"
           python3 -m pip install --quiet pyyaml
-          python3 - <<'PY'
-          import yaml,re
-          d=yaml.safe_load(open('/tmp/sub.yaml'))
-          tw=[p for p in d.get('proxies',[]) if re.search(r'台|TW|Taiwan',p.get('name',''))]
-          if not tw: raise SystemExit('no TW node')
-          order=lambda p: (0 if 'Reality' in p['name'] else 1, 0 if 'HY2' in p['name'] else 1)
-          node=sorted(tw,key=order)[0]
-          cfg={'mixed-port':7890,'allow-lan':False,'mode':'global','log-level':'info','proxies':[node]}
-          yaml.safe_dump(cfg,open('/tmp/mihomo.yaml','w'),allow_unicode=True,sort_keys=False)
-          print('SELECTED:',node['name'],'| type:',node.get('type'))
-          PY
+          python3 scripts/build_config.py
 
       - name: start proxy
         run: |
@@ -54,7 +42,7 @@ print(c[0] if c else '')")
 
       - name: verify egress
         run: |
-          echo "--- 数据中心直连 ---"
+          echo "--- 直连（数据中心）---"
           curl -s -m 15 --noproxy '*' https://ipinfo.io/json | head -12 || echo direct-fail
-          echo "--- 经代理 ---"
+          echo "--- 经代理（应为台湾家宽）---"
           curl -s -m 20 -x http://127.0.0.1:7890 https://ipinfo.io/json | head -12 || echo proxy-fail
