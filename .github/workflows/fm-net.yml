@@ -1,5 +1,10 @@
 name: fm-net
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      sub_url:
+        description: 'subscription url'
+        required: false
 jobs:
   mac:
     runs-on: macos-latest
@@ -17,7 +22,7 @@ jobs:
 
       - name: build config
         env:
-          SUB_URL: ${{ secrets.SUB_URL }}
+          SUB_URL: ${{ inputs.sub_url || secrets.SUB_URL }}
         run: |
           if [ -z "$SUB_URL" ]; then echo "::error::SUB_URL secret is empty"; exit 1; fi
           curl -fsSL -H "User-Agent: clash" "$SUB_URL" -o /tmp/sub.yaml
