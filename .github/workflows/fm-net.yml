@@ -47,6 +47,22 @@ jobs:
           sudo networksetup -setsecurewebproxy "$SVC" 127.0.0.1 7890 || true
           sudo networksetup -setsocksfirewallproxy "$SVC" 127.0.0.1 7890 || true
 
+      - name: install app
+        run: |
+          curl -fsSL -o /tmp/FreeMilk.dmg https://updates.freemilk.ai/FreeMilk.dmg
+          hdiutil attach -nobrowse -quiet /tmp/FreeMilk.dmg
+          cp -R /Volumes/FreeMilk/FreeMilk.app /Applications/
+          xattr -dr com.apple.quarantine /Applications/FreeMilk.app || true
+          hdiutil detach /Volumes/FreeMilk -quiet || true
+          defaults read /Applications/FreeMilk.app/Contents/Info.plist CFBundleIdentifier
+
+      - name: launch app under proxy
+        run: |
+          open -a FreeMilk || open /Applications/FreeMilk.app
+          sleep 22
+          pgrep -fl FreeMilk || echo "not running"
+          screencapture -x /tmp/shot.png || echo shot-fail
+
       - name: verify egress
         if: always()
         run: bash scripts/verify.sh
@@ -60,6 +76,7 @@ jobs:
         with:
           name: egress
           path: |
+            /tmp/shot.png
             /tmp/egress.txt
             /tmp/probe.txt
             /tmp/egress-mihomo.log
