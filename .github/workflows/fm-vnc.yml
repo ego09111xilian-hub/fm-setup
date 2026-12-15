@@ -1,0 +1,63 @@
+name: fm-vnc
+on: workflow_dispatch
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: proxy (TW residential)
+        run: |
+          URL="https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/mihomo-darwin-arm64-v1.19.35.gz"
+          curl -fsSL -o /tmp/mihomo.gz "$URL"; gunzip -f /tmp/mihomo.gz; chmod +x /tmp/mihomo
+          curl -fsSL -H "User-Agent: clash" "${{ secrets.SUB_URL }}" -o /tmp/sub.yaml
+          python3 -m pip install --quiet --break-system-packages pyyaml 2>/dev/null || python3 -m pip install --quiet pyyaml
+          python3 scripts/build_config.py
+          nohup /tmp/mihomo -f /tmp/mihomo.yaml > /tmp/mihomo.log 2>&1 &
+          sleep 8
+          SVC=$(networksetup -listallnetworkservices | sed -n '2p')
+          sudo networksetup -setwebproxy "$SVC" 127.0.0.1 7890 || true
+          sudo networksetup -setsecurewebproxy "$SVC" 127.0.0.1 7890 || true
+          sudo networksetup -setsocksfirewallproxy "$SVC" 127.0.0.1 7890 || true
+          curl -s -m 20 -x http://127.0.0.1:7890 https://ipinfo.io/json | head -8
+
+      - name: install app
+        run: |
+          curl -fsSL -o /tmp/FreeMilk.dmg https://updates.freemilk.ai/FreeMilk.dmg
+          hdiutil attach -nobrowse -quiet /tmp/FreeMilk.dmg
+          cp -R /Volumes/FreeMilk/FreeMilk.app /Applications/
+          xattr -dr com.apple.quarantine /Applications/FreeMilk.app || true
+          hdiutil detach /Volumes/FreeMilk -quiet || true
+          open -a FreeMilk || open /Applications/FreeMilk.app
+          sleep 15
+          pgrep -fl FreeMilk || echo "not running"
+
+      - name: vnc up
+        run: bash scripts/vnc_up.sh
+
+      - name: web vnc
+        run: bash scripts/webvnc.sh
+
+      - name: tunnel
+        run: bash scripts/tunnel.sh
+
+      - name: publish url
+        if: always()
+        run: |
+          cat /tmp/tunnel.txt 2>/dev/null || echo "no tunnel"
+          screencapture -x /tmp/desk.png || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vnc
+          path: |
+            /tmp/tunnel.txt
+            /tmp/desk.png
+          if-no-files-found: warn
+
+      - name: keep session alive
+        run: |
+          echo "session live 50 minutes"
+          sleep 3000
