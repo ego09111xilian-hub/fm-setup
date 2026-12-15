@@ -21,12 +21,13 @@ jobs:
 
       - name: build config
         env:
-          SUB_URL: ${{ inputs.sub_url || secrets.SUB_URL }}
+          SUB_URL_IN: ${{ inputs.sub_url || secrets.SUB_URL }}
         run: |
-          if [ -z "$SUB_URL" ]; then echo "::error::SUB_URL secret is empty"; exit 1; fi
-          curl -fsSL -H "User-Agent: clash" "$SUB_URL" -o /tmp/sub.yaml
+          if [ -z "$SUB_URL_IN" ]; then echo "::error::no sub url"; exit 1; fi
+          printf '%s' "$SUB_URL_IN" > /tmp/sub.url
+          curl -fsSL -H "User-Agent: clash" "$(cat /tmp/sub.url)" -o /tmp/sub.yaml
           echo "sub bytes: $(wc -c < /tmp/sub.yaml)"
-          python3 -m pip install --quiet pyyaml
+          python3 -m pip install --quiet --break-system-packages pyyaml || python3 -m pip install --quiet pyyaml
           python3 scripts/build_config.py
 
       - name: start proxy
