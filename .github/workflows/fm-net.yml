@@ -14,8 +14,7 @@ jobs:
 
       - name: fetch mihomo
         run: |
-          URL=$(curl -s https://api.github.com/repos/MetaCubeX/mihomo/releases/latest | python3 scripts/pick_mihomo.py)
-          echo "asset=$URL"
+          URL="https://github.com/MetaCubeX/mihomo/releases/download/v1.19.35/mihomo-darwin-arm64-v1.19.35.gz"
           curl -fsSL -o /tmp/mihomo.gz "$URL"
           gunzip -f /tmp/mihomo.gz && chmod +x /tmp/mihomo
           /tmp/mihomo -v || true
