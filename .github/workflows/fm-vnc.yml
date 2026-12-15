@@ -36,6 +36,10 @@ jobs:
           sleep 15
           pgrep -fl FreeMilk || echo "not running"
 
+      - name: devicecheck token
+        run: |
+          swift scripts/dcheck.swift 2>&1 | tee /tmp/dcheck.txt || echo "swift failed" >> /tmp/dcheck.txt
+
       - name: vnc up
         run: bash scripts/vnc_up.sh
 
@@ -62,6 +66,7 @@ jobs:
             /tmp/tunnel.txt
             /tmp/desk.png
             /tmp/cf-final.log
+            /tmp/dcheck.txt
             /tmp/websockify.log
           if-no-files-found: warn
 
