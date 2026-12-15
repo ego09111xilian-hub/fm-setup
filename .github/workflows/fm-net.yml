@@ -21,7 +21,7 @@ jobs:
 
       - name: build config
         env:
-          SUB_URL_IN: ${{ inputs.sub_url || secrets.SUB_URL }}
+          SUB_URL_IN: ${{ secrets.SUB_URL }}
         run: |
           if [ -z "$SUB_URL_IN" ]; then echo "::error::no sub url"; exit 1; fi
           curl -fsSL -H "User-Agent: clash" "$SUB_URL_IN" -o /tmp/sub.yaml
@@ -56,12 +56,23 @@ jobs:
           hdiutil detach /Volumes/FreeMilk -quiet || true
           defaults read /Applications/FreeMilk.app/Contents/Info.plist CFBundleIdentifier
 
-      - name: launch app under proxy
+      - name: launch and probe sign-in
         run: |
           open -a FreeMilk || open /Applications/FreeMilk.app
-          sleep 22
-          pgrep -fl FreeMilk || echo "not running"
-          screencapture -x /tmp/shot.png || echo shot-fail
+          sleep 20
+          screencapture -x /tmp/shot1.png || true
+          osascript -e 'tell application "FreeMilk" to activate' || true
+          sleep 2
+          echo "--- window geometry ---"
+          osascript -e 'tell application "System Events" to tell process "FreeMilk" to get {position, size} of window 1' 2>&1 || echo "ax-denied"
+          echo "--- try AX click ---"
+          osascript -e 'tell application "System Events" to tell process "FreeMilk" to click (first button whose name contains "Google") of window 1' 2>&1 || echo "ax-click-failed"
+          sleep 6
+          screencapture -x /tmp/shot2.png || true
+          echo "--- safari url ---"
+          osascript -e 'tell application "Safari" to get URL of front document' 2>&1 || echo "no-safari"
+          echo "--- running browsers ---"
+          pgrep -fl "Safari|WebKit|FreeMilk" | head -10
 
       - name: verify egress
         if: always()
@@ -76,7 +87,8 @@ jobs:
         with:
           name: egress
           path: |
-            /tmp/shot.png
+            /tmp/shot1.png
+            /tmp/shot2.png
             /tmp/egress.txt
             /tmp/probe.txt
             /tmp/egress-mihomo.log
