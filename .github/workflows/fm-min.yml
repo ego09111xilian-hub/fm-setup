@@ -1,0 +1,59 @@
+name: fm-min
+on: workflow_dispatch
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: env
+        run: |
+          sw_vers; uname -m
+          system_profiler SPHardwareDataType 2>/dev/null | head -14 || true
+
+      - name: install app
+        run: |
+          set -x
+          curl -fsSL -o /tmp/FreeMilk.dmg https://updates.freemilk.ai/FreeMilk.dmg
+          ls -la /tmp/FreeMilk.dmg
+          hdiutil attach -nobrowse -quiet /tmp/FreeMilk.dmg
+          ls /Volumes
+          APP=$(find /Volumes -maxdepth 2 -name '*.app' -type d | head -1)
+          echo "APP=$APP"
+          cp -R "$APP" /Applications/
+          xattr -dr com.apple.quarantine "/Applications/$(basename "$APP")" || true
+          basename "$APP" > /tmp/appname
+          defaults read "/Applications/$(basename "$APP")/Contents/Info.plist" CFBundleIdentifier
+          hdiutil detach /Volumes/* -quiet || true
+
+      - name: launch
+        run: |
+          APP=$(cat /tmp/appname)
+          open -a "$APP" || open "/Applications/$APP"
+          sleep 20
+          pgrep -fl FreeMilk || echo "no process matched"
+
+      - name: screen
+        run: |
+          screencapture -x /tmp/shot.png 2>&1 || echo "screencapture failed"
+          ls -la /tmp/shot.png 2>/dev/null || true
+
+      - name: devicecheck
+        run: |
+          cat > /tmp/dc.swift <<'SWIFT'
+          import DeviceCheck
+          let d = DCDevice.current
+          print("DCDevice.isSupported =", d.isSupported)
+          SWIFT
+          swift /tmp/dc.swift 2>&1 || echo "swift failed"
+
+      - name: defaults
+        run: defaults read ai.milq.mobile 2>&1 | head -40 || echo "(no domain ai.milq.mobile)"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence
+          path: /tmp/shot.png
+          if-no-files-found: ignore
