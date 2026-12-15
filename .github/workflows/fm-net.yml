@@ -61,5 +61,6 @@ jobs:
           name: egress
           path: |
             /tmp/egress.txt
+            /tmp/probe.txt
             /tmp/egress-mihomo.log
           if-no-files-found: warn
