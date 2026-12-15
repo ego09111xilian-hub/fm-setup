@@ -55,6 +55,8 @@ jobs:
           path: |
             /tmp/tunnel.txt
             /tmp/desk.png
+            /tmp/cf-final.log
+            /tmp/websockify.log
           if-no-files-found: warn
 
       - name: keep session alive
