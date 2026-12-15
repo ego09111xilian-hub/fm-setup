@@ -42,6 +42,7 @@ jobs:
       - name: tunnel
         env:
           CF_TUNNEL_TOKEN: ${{ secrets.CF_TUNNEL_TOKEN }}
+          TUNNEL_HOST: ${{ secrets.TUNNEL_HOST || 'fm-vnc.0931116.xyz' }}
         run: bash scripts/tunnel.sh
 
       - name: publish url
