@@ -7,31 +7,41 @@ jobs:
     steps:
       - name: gui probe
         run: |
-          echo "--- tcc/ax state ---"
-          sqlite3 ~/Library/Application\ Support/com.apple.TCC/TCC.db "select service,client,auth_value from access" 2>&1 | head -10 || echo "tcc-db-unreadable"
-          echo "--- install cliclick ---"
-          brew install cliclick > /tmp/brew.log 2>&1 || echo "brew rc=$?"
-          CL=$(command -v cliclick || echo /opt/homebrew/bin/cliclick)
-          echo "cliclick=$CL"
-          "$CL" p 2>&1 | head -3 || echo "p-fail"
-          echo "--- move mouse ---"
-          "$CL" m:500,400 2>&1 || echo "move-fail"
-          sleep 1
-          "$CL" p 2>&1 | head -3 || echo "p-fail-2"
-          echo "--- open app and screenshot ---"
-          open -a TextEdit || true
-          sleep 4
-          screencapture -x /tmp/before.png || echo shot1-fail
-          "$CL" c:120,120 2>&1 || echo "click-fail"
-          sleep 3
-          screencapture -x /tmp/after.png || echo shot2-fail
-          echo "--- osascript ax ---"
-          osascript -e 'tell application "System Events" to get name of every process whose frontmost is true' 2>&1 || echo "ax-denied"
+          {
+            echo "=== system ==="
+            sw_vers; uname -m
+            echo
+            echo "=== cliclick install ==="
+            if command -v cliclick >/dev/null; then echo "already present"; else
+              brew install cliclick >/tmp/brew.log 2>&1 && echo "brew ok" || echo "brew failed rc=$?"
+              tail -5 /tmp/brew.log 2>/dev/null
+            fi
+            CL=$(command -v cliclick || echo /opt/homebrew/bin/cliclick)
+            echo "cliclick=$CL"
+            echo
+            echo "=== mouse pos before ==="
+            "$CL" p 2>&1 || echo "p-failed rc=$?"
+            echo
+            echo "=== move mouse ==="
+            "$CL" m:500,400 2>&1 || echo "move-failed rc=$?"
+            sleep 1
+            echo "=== mouse pos after ==="
+            "$CL" p 2>&1 || echo "p2-failed rc=$?"
+            echo
+            echo "=== accessibility via osascript ==="
+            osascript -e 'tell application "System Events" to get name of every process whose frontmost is true' 2>&1 || echo "ax-denied rc=$?"
+            echo
+            echo "=== screencapture ==="
+            screencapture -x /tmp/t.png 2>&1 && echo "shot-bytes $(stat -f%z /tmp/t.png)" || echo "shot-failed"
+            echo
+            echo "=== TCC db (may be unreadable) ==="
+            sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "select service,auth_value from access limit 6" 2>&1 | head -8 || echo "tcc-unreadable"
+          } | tee /tmp/gui.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: g
+          name: gui
           path: |
-            /tmp/before.png
-            /tmp/after.png
+            /tmp/gui.txt
+            /tmp/t.png
           if-no-files-found: warn
